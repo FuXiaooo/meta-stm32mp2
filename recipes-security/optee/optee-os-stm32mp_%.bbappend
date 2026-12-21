@@ -7,6 +7,6 @@ DTS_DEST := "${S}/core/arch/arm/dts"
 
 do_configure:prepend() {
 
-#    cp -r "${DTS_SRC}"/*.dts "${DTS_DEST}"/
-#    cp -r "${DTS_SRC}"/*.dtsi "${DTS_DEST}"/
+    cp -r "${DTS_SRC}"/*.dts "${DTS_DEST}"/
+    cp -r "${DTS_SRC}"/*.dtsi "${DTS_DEST}"/
 }

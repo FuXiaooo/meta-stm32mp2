@@ -11,7 +11,7 @@ DTS_DEST := "${S}/arch/arm64/boot/dts/st"
 DEF_DEST := "${S}/arch/arm64/configs"
 
 do_configure:prepend() {
-    cp -r "${DTS_SRC}"/*.config "${DEF_DEST}"/
-    cp -r "${DTS_SRC}"/*.dts "${DTS_DEST}"/
-    cp -r "${DTS_SRC}"/*.dtsi "${DTS_DEST}"/
+#    cp -r "${DTS_SRC}"/*.config "${DEF_DEST}"/
+  #  cp -r "${DTS_SRC}"/*.dts "${DTS_DEST}"/
+ #   cp -r "${DTS_SRC}"/*.dtsi "${DTS_DEST}"/
 }
