@@ -6,9 +6,9 @@
 #include <dt-bindings/arm/coresight-cti-dt.h>
 #include <dt-bindings/clock/st,stm32mp25-rcc.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
-#include <dt-bindings/phy/phy.h>
-#include <dt-bindings/regulator/st,stm32mp25-regulator.h>
 #include <dt-bindings/reset/st,stm32mp25-rcc.h>
+#include <dt-bindings/regulator/st,stm32mp25-regulator.h>
+#include <dt-bindings/phy/phy.h>
 
 / {
 	#address-cells = <2>;
@@ -31,9 +31,9 @@
 		idle-states {
 			entry-method = "psci";
 
-			CPU_PWRDN: cpu-power-down {
+			cpu_pwrdn: cpu-power-down {
 				compatible = "arm,idle-state";
-				arm,psci-suspend-param = <0x00000001>;
+				arm,psci-suspend-param = <0x00000002>;
 				local-timer-stop;
 				entry-latency-us = <150>;
 				exit-latency-us = <200>;
@@ -42,25 +42,25 @@
 		};
 
 		domain-idle-states {
-			STOP1: domain-stop1 {
+			stop1: domain-stop1 {
 				compatible = "domain-idle-state";
-				arm,psci-suspend-param = <0x00000011>;
+				arm,psci-suspend-param = <0x00000012>;
 				entry-latency-us = <300>;
 				exit-latency-us = <500>;
 				min-residency-us = <1500>;
 			};
 
-			LP_STOP1: domain-lp-stop1 {
+			lp_stop1: domain-lp-stop1 {
 				compatible = "domain-idle-state";
-				arm,psci-suspend-param = <0x0000021>;
+				arm,psci-suspend-param = <0x0000022>;
 				entry-latency-us = <350>;
 				exit-latency-us = <600>;
 				min-residency-us = <2000>;
 			};
 
-			LPLV_STOP1: domain-lplv-stop1 {
+			lplv_stop1: domain-lplv-stop1 {
 				compatible = "domain-idle-state";
-				arm,psci-suspend-param = <0x00000211>;
+				arm,psci-suspend-param = <0x00000222>;
 				entry-latency-us = <500>;
 				exit-latency-us = <2000>;
 				min-residency-us = <2500>;
@@ -91,7 +91,6 @@
 
 	firmware {
 		optee: optee {
-			bootph-all;
 			compatible = "linaro,optee-tz";
 			method = "smc";
 			interrupt-parent = <&intc>;
@@ -101,7 +100,6 @@
 		};
 
 		scmi: scmi {
-			bootph-all;
 			compatible = "linaro,scmi-optee";
 			#address-cells = <1>;
 			#size-cells = <0>;
@@ -118,7 +116,6 @@
 			};
 
 			scmi_clk: protocol@14 {
-				bootph-all;
 				reg = <0x14>;
 				#clock-cells = <1>;
 			};
@@ -165,14 +162,14 @@
 	};
 
 	intc: interrupt-controller@4ac00000 {
-		compatible = "st,stm32mp2-cortex-a7-gic", "arm,cortex-a7-gic";
+		compatible = "arm,gic-400";
+		reg = <0x0 0x4ac10000 0x0 0x1000>,
+		      <0x0 0x4ac20000 0x0 0x20000>,
+		      <0x0 0x4ac40000 0x0 0x20000>,
+		      <0x0 0x4ac60000 0x0 0x20000>;
 		#interrupt-cells = <3>;
 		interrupt-controller;
 		interrupt-parent = <&intc>;
-		reg = <0x0 0x4ac10000 0x0 0x1000>,
-		      <0x0 0x4ac20000 0x0 0x2000>,
-		      <0x0 0x4ac40000 0x0 0x2000>,
-		      <0x0 0x4ac60000 0x0 0x2000>;
 		interrupts = <GIC_PPI 9 (GIC_CPU_MASK_SIMPLE(1) | IRQ_TYPE_LEVEL_LOW)>;
 
 		#address-cells = <2>;
@@ -192,26 +189,25 @@
 		power-domains = <&cluster_pd>;
 	};
 
-	psci {
-		bootph-all;
+	psci: psci {
 		compatible = "arm,psci-1.0";
 		method = "smc";
 
 		cpu0_pd: power-domain-cpu0 {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&CPU_PWRDN>;
+			domain-idle-states = <&cpu_pwrdn>;
 			power-domains = <&cluster_pd>;
 		};
 
 		cluster_pd: power-domain-cluster {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&STOP1>, <&LP_STOP1>;
+			domain-idle-states = <&stop1>, <&lp_stop1>;
 			power-domains = <&ret_pd>;
 		};
 
 		ret_pd: power-domain-retention {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&LPLV_STOP1>;
+			domain-idle-states = <&lplv_stop1>;
 		};
 	};
 
@@ -291,7 +287,6 @@
 	};
 
 	soc@0 {
-		bootph-all;
 		compatible = "simple-bus";
 		#address-cells = <1>;
 		#size-cells = <1>;
@@ -299,7 +294,7 @@
 		ranges = <0x0 0x0 0x0 0x80000000>;
 
 		hpdma: dma-controller@40400000 {
-			compatible = "st,stm32-dma3";
+			compatible = "st,stm32mp25-dma3";
 			reg = <0x40400000 0x1000>;
 			interrupts = <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 34 IRQ_TYPE_LEVEL_HIGH>,
@@ -320,11 +315,10 @@
 			clocks = <&scmi_clk CK_SCMI_HPDMA1>;
 			power-domains = <&ret_pd>;
 			#dma-cells = <3>;
-			st,axi-max-burst-len = <16>;
 		};
 
 		hpdma2: dma-controller@40410000 {
-			compatible = "st,stm32-dma3";
+			compatible = "st,stm32mp25-dma3";
 			reg = <0x40410000 0x1000>;
 			interrupts = <GIC_SPI 49 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 50 IRQ_TYPE_LEVEL_HIGH>,
@@ -345,11 +339,10 @@
 			clocks = <&scmi_clk CK_SCMI_HPDMA2>;
 			power-domains = <&ret_pd>;
 			#dma-cells = <3>;
-			st,axi-max-burst-len = <16>;
 		};
 
 		hpdma3: dma-controller@40420000 {
-			compatible = "st,stm32-dma3";
+			compatible = "st,stm32mp25-dma3";
 			reg = <0x40420000 0x1000>;
 			interrupts = <GIC_SPI 65 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 66 IRQ_TYPE_LEVEL_HIGH>,
@@ -370,7 +363,6 @@
 			clocks = <&scmi_clk CK_SCMI_HPDMA3>;
 			power-domains = <&ret_pd>;
 			#dma-cells = <3>;
-			st,axi-max-burst-len = <16>;
 		};
 
 		ipcc1: mailbox@40490000 {
@@ -386,53 +378,60 @@
 		};
 
 		ommanager: ommanager@40500000 {
-			#address-cells = <2>;
-			#size-cells = <1>;
 			compatible = "st,stm32mp25-omm";
 			reg = <0x40500000 0x400>, <0x60000000 0x10000000>;
-			reg-names = "omm", "omm_mm";
-			clocks = <&rcc CK_BUS_OSPIIOM>;
-			resets = <&rcc OSPIIOM_R>;
-			st,syscfg-amcr = <&syscfg 0x2c00 0x7>;
-			access-controllers = <&rifsc 111>;
-			power-domains = <&d1_pd>;
-			status = "disabled";
+			reg-names = "regs", "memory_map";
 			ranges = <0 0 0x40430000 0x400>,
 				 <1 0 0x40440000 0x400>;
+			clocks = <&rcc CK_BUS_OSPIIOM>,
+				 <&scmi_clk CK_SCMI_OSPI1>,
+				 <&scmi_clk CK_SCMI_OSPI2>;
+			clock-names = "omm", "ospi1", "ospi2";
+			resets = <&rcc OSPIIOM_R>,
+				 <&scmi_reset RST_SCMI_OSPI1>,
+				 <&scmi_reset RST_SCMI_OSPI2>;
+			reset-names = "omm", "ospi1", "ospi2";
+			access-controllers = <&rifsc 111>;
+			power-domains = <&d1_pd>;
+			#address-cells = <2>;
+			#size-cells = <1>;
+			st,syscfg-amcr = <&syscfg 0x2c00 0x7>;
+			status = "disabled";
 
-			ospi1: spi@40430000 {
-				compatible = "st,stm32mp25-omi";
+			ospi1: spi@0 {
+				compatible = "st,stm32mp25-ospi";
 				reg = <0 0 0x400>;
 				interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
-				dmas = <&hpdma 2 0x62 0x00003121>,
-				       <&hpdma 2 0x42 0x00003112>;
+				dmas = <&hpdma 2 0x62 0x3121>,
+				       <&hpdma 2 0x42 0x3112>;
 				dma-names = "tx", "rx";
-				st,syscfg-dlyb = <&syscfg 0x1000>;
 				clocks = <&scmi_clk CK_SCMI_OSPI1>;
-				resets = <&scmi_reset RST_SCMI_OSPI1>, <&scmi_reset RST_SCMI_OSPI1DLL>;
+				resets = <&scmi_reset RST_SCMI_OSPI1>,
+					 <&scmi_reset RST_SCMI_OSPI1DLL>;
 				access-controllers = <&rifsc 74>;
 				power-domains = <&d1_pd>;
+				st,syscfg-dlyb = <&syscfg 0x1000>;
 				status = "disabled";
 			};
 
-			ospi2: spi@40440000 {
-				compatible = "st,stm32mp25-omi";
+			ospi2: spi@1 {
+				compatible = "st,stm32mp25-ospi";
 				reg = <1 0 0x400>;
 				interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
-				dmas = <&hpdma 3 0x62 0x00003121>,
-				       <&hpdma 3 0x42 0x00003112>;
+				dmas = <&hpdma 3 0x62 0x3121>,
+				       <&hpdma 3 0x42 0x3112>;
 				dma-names = "tx", "rx";
-				st,syscfg-dlyb = <&syscfg 0x1400>;
 				clocks = <&scmi_clk CK_SCMI_OSPI2>;
-				resets = <&scmi_reset RST_SCMI_OSPI2>, <&scmi_reset RST_SCMI_OSPI2DLL>;
+				resets = <&scmi_reset RST_SCMI_OSPI2>,
+					 <&scmi_reset RST_SCMI_OSPI2DLL>;
 				access-controllers = <&rifsc 75>;
 				power-domains = <&d1_pd>;
+				st,syscfg-dlyb = <&syscfg 0x1400>;
 				status = "disabled";
 			};
 		};
 
 		rifsc: bus@42080000 {
-			bootph-all;
 			compatible = "st,stm32mp25-rifsc", "simple-bus";
 			reg = <0x42080000 0x1000>;
 			#address-cells = <1>;
@@ -454,6 +453,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -463,11 +467,6 @@
 				timer@1 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <1>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -485,6 +484,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -494,11 +498,6 @@
 				timer@2 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <2>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -516,6 +515,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -525,11 +529,6 @@
 				timer@3 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <3>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -547,6 +546,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -556,11 +560,6 @@
 				timer@4 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <4>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -788,8 +787,8 @@
 				clocks = <&rcc CK_BUS_SPI2>, <&rcc CK_KER_SPI2>;
 				clock-names = "pclk", "i2sclk";
 				resets = <&rcc SPI2_R>;
-				dmas = <&hpdma 51 0x43 0x40012>,
-					<&hpdma 52 0x43 0x40021>;
+				dmas = <&hpdma 51 0x43 0x12>,
+				       <&hpdma 52 0x43 0x21>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 23>;
 				power-domains = <&d1_pd>;
@@ -804,8 +803,8 @@
 				interrupts = <GIC_SPI 113 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI2>;
 				resets = <&rcc SPI2_R>;
-				dmas = <&hpdma 51 0x20 0x00003012>,
-				       <&hpdma 52 0x20 0x00003021>;
+				dmas = <&hpdma 51 0x20 0x3012>,
+				       <&hpdma 52 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 23>;
 				power-domains = <&d1_pd>;
@@ -820,8 +819,8 @@
 				clocks = <&rcc CK_BUS_SPI3>, <&rcc CK_KER_SPI3>;
 				clock-names = "pclk", "i2sclk";
 				resets = <&rcc SPI3_R>;
-				dmas = <&hpdma 53 0x43 0x40012>,
-					<&hpdma 54 0x43 0x40021>;
+				dmas = <&hpdma 53 0x43 0x12>,
+				       <&hpdma 54 0x43 0x21>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 24>;
 				power-domains = <&d1_pd>;
@@ -836,8 +835,8 @@
 				interrupts = <GIC_SPI 125 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI3>;
 				resets = <&rcc SPI3_R>;
-				dmas = <&hpdma 53 0x20 0x00003012>,
-				       <&hpdma 54 0x20 0x00003021>;
+				dmas = <&hpdma 53 0x20 0x3012>,
+				       <&hpdma 54 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 24>;
 				power-domains = <&d1_pd>;
@@ -851,8 +850,8 @@
 				clocks = <&rcc CK_KER_SPDIFRX>;
 				clock-names = "kclk";
 				interrupts = <GIC_SPI 170 IRQ_TYPE_LEVEL_HIGH>;
-				dmas = <&hpdma 71 0x43 0x40212>,
-					<&hpdma 72 0x43 0x40212>;
+				dmas = <&hpdma 71 0x43 0x212>,
+				       <&hpdma 72 0x43 0x212>;
 				dma-names = "rx", "rx-ctrl";
 				access-controllers = <&rifsc 30>;
 				status = "disabled";
@@ -918,17 +917,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40120000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 108 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 21 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C1>;
 				resets = <&rcc I2C1_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 27 0x20 0x00003012>,
-				       <&hpdma 28 0x20 0x00003021>;
+				dmas = <&hpdma 27 0x20 0x3012>,
+				       <&hpdma 28 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 41>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -936,17 +936,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40130000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 110 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 22 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C2>;
 				resets = <&rcc I2C2_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 30 0x20 0x00003012>,
-				       <&hpdma 31 0x20 0x00003021>;
+				dmas = <&hpdma 30 0x20 0x3012>,
+				       <&hpdma 31 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 42>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -954,17 +955,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40140000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 23 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C3>;
 				resets = <&rcc I2C3_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 33 0x20 0x00003012>,
-				       <&hpdma 34 0x20 0x00003021>;
+				dmas = <&hpdma 33 0x20 0x3012>,
+				       <&hpdma 34 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 43>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -972,17 +974,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40150000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 168 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 24 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C4>;
 				resets = <&rcc I2C4_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 36 0x20 0x00003012>,
-				       <&hpdma 37 0x20 0x00003021>;
+				dmas = <&hpdma 36 0x20 0x3012>,
+				       <&hpdma 37 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 44>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -990,17 +993,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40160000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 25 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C5>;
 				resets = <&rcc I2C5_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 39 0x20 0x00003012>,
-				       <&hpdma 40 0x20 0x00003021>;
+				dmas = <&hpdma 39 0x20 0x3012>,
+				       <&hpdma 40 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 45>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -1008,17 +1012,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40170000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 208 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 49 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C6>;
 				resets = <&rcc I2C6_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 42 0x20 0x00003012>,
-				       <&hpdma 43 0x20 0x00003021>;
+				dmas = <&hpdma 42 0x20 0x3012>,
+				       <&hpdma 43 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 46>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -1026,24 +1031,25 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x40180000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 210 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti1 50 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C7>;
 				resets = <&rcc I2C7_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 45 0x20 0x00003012>,
-				       <&hpdma 46 0x20 0x00003021>;
+				dmas = <&hpdma 45 0x20 0x3012>,
+				       <&hpdma 46 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 47>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
 			i3c1: i3c@40190000 {
 				#address-cells = <3>;
 				#size-cells = <0>;
-				compatible = "st,stm32-i3c";
+				compatible = "st,stm32mp25-i3c";
 				reg = <0x40190000 0x400>;
 				interrupts = <GIC_SPI 109 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I3C1>;
@@ -1056,7 +1062,7 @@
 			i3c2: i3c@401a0000 {
 				#address-cells = <3>;
 				#size-cells = <0>;
-				compatible = "st,stm32-i3c";
+				compatible = "st,stm32mp25-i3c";
 				reg = <0x401a0000 0x400>;
 				interrupts = <GIC_SPI 111 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I3C2>;
@@ -1069,7 +1075,7 @@
 			i3c3: i3c@401b0000 {
 				#address-cells = <3>;
 				#size-cells = <0>;
-				compatible = "st,stm32-i3c";
+				compatible = "st,stm32mp25-i3c";
 				reg = <0x401b0000 0x400>;
 				interrupts = <GIC_SPI 138 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I3C3>;
@@ -1157,6 +1163,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -1166,11 +1177,6 @@
 				timer@0 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <0>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -1191,6 +1197,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -1200,11 +1211,6 @@
 				timer@7 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <7>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -1231,8 +1237,8 @@
 				clocks = <&rcc CK_BUS_SPI1>, <&rcc CK_KER_SPI1>;
 				clock-names = "pclk", "i2sclk";
 				resets = <&rcc SPI1_R>;
-				dmas = <&hpdma 49 0x43 0x40012>,
-					<&hpdma 50 0x43 0x40021>;
+				dmas = <&hpdma 49 0x43 0x12>,
+				       <&hpdma 50 0x43 0x21>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 22>;
 				power-domains = <&d1_pd>;
@@ -1247,8 +1253,8 @@
 				interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI1>;
 				resets = <&rcc SPI1_R>;
-				dmas = <&hpdma 49 0x20 0x00003012>,
-				       <&hpdma 50 0x20 0x00003021>;
+				dmas = <&hpdma 49 0x20 0x3012>,
+				       <&hpdma 50 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 22>;
 				power-domains = <&d1_pd>;
@@ -1263,8 +1269,8 @@
 				interrupts = <GIC_SPI 152 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI4>;
 				resets = <&rcc SPI4_R>;
-				dmas = <&hpdma 55 0x20 0x00003012>,
-				       <&hpdma 56 0x20 0x00003021>;
+				dmas = <&hpdma 55 0x20 0x3012>,
+				       <&hpdma 56 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 25>;
 				power-domains = <&d1_pd>;
@@ -1372,8 +1378,8 @@
 				interrupts = <GIC_SPI 153 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI5>;
 				resets = <&rcc SPI5_R>;
-				dmas = <&hpdma 57 0x20 0x00003012>,
-				       <&hpdma 58 0x20 0x00003021>;
+				dmas = <&hpdma 57 0x20 0x3012>,
+				       <&hpdma 58 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 26>;
 				power-domains = <&d1_pd>;
@@ -1399,7 +1405,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI1>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 73 0x43 0x40021>;
+					dmas = <&hpdma 73 0x43 0x21>;
 					dma-names = "tx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1411,7 +1417,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI1>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 74 0x43 0x40012>;
+					dmas = <&hpdma 74 0x43 0x12>;
 					dma-names = "rx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1437,7 +1443,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI2>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 75 0x43 0x40021>;
+					dmas = <&hpdma 75 0x43 0x21>;
 					dma-names = "tx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1449,7 +1455,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI2>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 76 0x43 0x40012>;
+					dmas = <&hpdma 76 0x43 0x12>;
 					dma-names = "rx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1475,7 +1481,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI3>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 77 0x43 0x40021>;
+					dmas = <&hpdma 77 0x43 0x21>;
 					dma-names = "tx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1487,7 +1493,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI3>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 78 0x43 0x40012>;
+					dmas = <&hpdma 78 0x43 0x12>;
 					dma-names = "rx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1524,6 +1530,11 @@
 				power-domains = <&d1_pd>;
 				status = "disabled";
 
+				counter {
+					compatible = "st,stm32mp25-timer-counter";
+					status = "disabled";
+				};
+
 				pwm {
 					compatible = "st,stm32mp25-pwm";
 					#pwm-cells = <3>;
@@ -1533,11 +1544,6 @@
 				timer@19 {
 					compatible = "st,stm32mp25-timer-trigger";
 					reg = <19>;
-					status = "disabled";
-				};
-
-				counter {
-					compatible = "st,stm32mp25-timer-counter";
 					status = "disabled";
 				};
 			};
@@ -1575,7 +1581,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI4>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 79 0x63 0x40021>;
+					dmas = <&hpdma 79 0x63 0x21>;
 					dma-names = "tx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1587,7 +1593,7 @@
 					#sound-dai-cells = <0>;
 					clocks = <&rcc CK_KER_SAI4>;
 					clock-names = "sai_ck";
-					dmas = <&hpdma 80 0x43 0x40012>;
+					dmas = <&hpdma 80 0x43 0x12>;
 					dma-names = "rx";
 					power-domains = <&d1_pd>;
 					status = "disabled";
@@ -1602,8 +1608,8 @@
 				interrupts = <GIC_SPI 154 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI6>;
 				resets = <&rcc SPI6_R>;
-				dmas = <&hpdma 59 0x20 0x00003012>,
-				       <&hpdma 60 0x20 0x00003021>;
+				dmas = <&hpdma 59 0x20 0x3012>,
+				       <&hpdma 60 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 27>;
 				power-domains = <&d1_pd>;
@@ -1618,8 +1624,8 @@
 				interrupts = <GIC_SPI 155 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI7>;
 				resets = <&rcc SPI7_R>;
-				dmas = <&hpdma 61 0x20 0x00003012>,
-				       <&hpdma 62 0x20 0x00003021>;
+				dmas = <&hpdma 61 0x20 0x3012>,
+				       <&hpdma 62 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 28>;
 				power-domains = <&d1_pd>;
@@ -1666,83 +1672,6 @@
 				access-controllers = <&rifsc 88>;
 				power-domains = <&d1_pd>;
 				status = "disabled";
-			};
-
-			crc: crc@404c0000 {
-				compatible = "st,stm32f7-crc";
-				reg = <0x404c0000 0x400>;
-				clocks = <&rcc CK_BUS_CRC>;
-				access-controllers = <&rifsc 109>;
-				power-domains = <&d1_pd>;
-				status = "disabled";
-			};
-
-			adc_12: adc@404e0000 {
-				compatible = "st,stm32mp25-adc-core";
-				reg = <0x404e0000 0x400>;
-				interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_HIGH>,
-					<GIC_SPI 88 IRQ_TYPE_LEVEL_HIGH>;
-				clocks = <&rcc CK_KER_ADC12>;
-				clock-names = "adc";
-				interrupt-controller;
-				#interrupt-cells = <1>;
-				#address-cells = <1>;
-				#size-cells = <0>;
-				access-controllers = <&rifsc 58>;
-				power-domains = <&d1_pd>;
-				status = "disabled";
-
-				adc1: adc@0 {
-					compatible = "st,stm32mp25-adc";
-					reg = <0x0>;
-					interrupt-parent = <&adc_12>;
-					interrupts = <0>;
-					dmas = <&hpdma 81 0x20 0x12>;
-					dma-names = "rx";
-					#io-channel-cells = <1>;
-					#address-cells = <1>;
-					#size-cells = <0>;
-					nvmem-cells = <&vrefint>;
-					nvmem-cell-names = "vrefint";
-					st,adc-trigger-sel = <0>;
-					status = "disabled";
-					channel@14 {
-						reg = <14>;
-						label = "vrefint";
-					};
-				};
-
-				adc2: adc@100 {
-					compatible = "st,stm32mp25-adc";
-					reg = <0x100>;
-					interrupt-parent = <&adc_12>;
-					interrupts = <1>;
-					dmas = <&hpdma 82 0x20 0x12>;
-					dma-names = "rx";
-					#io-channel-cells = <1>;
-					#address-cells = <1>;
-					#size-cells = <0>;
-					nvmem-cells = <&vrefint>;
-					nvmem-cell-names = "vrefint";
-					st,adc-trigger-sel = <0>;
-					status = "disabled";
-					channel@14 {
-						reg = <14>;
-						label = "vrefint";
-					};
-					channel@15 {
-						reg = <15>;
-						label = "vddcore";
-					};
-					channel@17 {
-						reg = <17>;
-						label = "vddcpu";
-					};
-					channel@18 {
-						reg = <18>;
-						label = "vddgpu";
-					};
-				};
 			};
 
 			mdf1: mdf@404d0000 {
@@ -1813,7 +1742,7 @@
 					reg = <0x84 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 184 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 63 0x63 0x40012>;
+					dmas = <&hpdma 63 0x63 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1823,7 +1752,7 @@
 					reg = <0x104 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 185 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 64 0x63 0x40012>;
+					dmas = <&hpdma 64 0x63 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1833,7 +1762,7 @@
 					reg = <0x184 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 186 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 65 0x63 0x40012>;
+					dmas = <&hpdma 65 0x63 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1843,7 +1772,7 @@
 					reg = <0x204 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 187 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 66 0x63 0x40012>;
+					dmas = <&hpdma 66 0x63 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1853,7 +1782,7 @@
 					reg = <0x284 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 188 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 67 0x43 0x40012>;
+					dmas = <&hpdma 67 0x43 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1863,7 +1792,7 @@
 					reg = <0x304 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 189 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 68 0x43 0x40012>;
+					dmas = <&hpdma 68 0x43 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1873,7 +1802,7 @@
 					reg = <0x384 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 190 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 69 0x43 0x40012>;
+					dmas = <&hpdma 69 0x43 0x12>;
 					dma-names = "rx";
 					status = "disabled";
 				};
@@ -1883,9 +1812,77 @@
 					reg = <0x404 0x70>;
 					#io-channel-cells = <1>;
 					interrupts = <GIC_SPI 191 IRQ_TYPE_LEVEL_HIGH>;
-					dmas = <&hpdma 70 0x43 0x40012>;
+					dmas = <&hpdma 70 0x43 0x12>;
 					dma-names = "rx";
 					status = "disabled";
+				};
+			};
+
+			adc_12: adc@404e0000 {
+				compatible = "st,stm32mp25-adc-core";
+				reg = <0x404e0000 0x400>;
+				interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_HIGH>,
+					<GIC_SPI 88 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&rcc CK_KER_ADC12>;
+				clock-names = "adc";
+				interrupt-controller;
+				#interrupt-cells = <1>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+				power-domains = <&d1_pd>;
+				access-controllers = <&rifsc 58>;
+				status = "disabled";
+
+				adc1: adc@0 {
+					compatible = "st,stm32mp25-adc";
+					reg = <0x0>;
+					interrupt-parent = <&adc_12>;
+					interrupts = <0>;
+					dmas = <&hpdma 81 0x20 0x12>;
+					dma-names = "rx";
+					#io-channel-cells = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+					nvmem-cells = <&vrefint>;
+					nvmem-cell-names = "vrefint";
+					st,adc-trigger-sel = <0>;
+					status = "disabled";
+					channel@14 {
+						reg = <14>;
+						label = "vrefint";
+					};
+				};
+
+				adc2: adc@100 {
+					compatible = "st,stm32mp25-adc";
+					reg = <0x100>;
+					interrupt-parent = <&adc_12>;
+					interrupts = <1>;
+					dmas = <&hpdma 82 0x20 0x12>;
+					dma-names = "rx";
+					#io-channel-cells = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+					nvmem-cells = <&vrefint>;
+					nvmem-cell-names = "vrefint";
+					st,adc-trigger-sel = <0>;
+					status = "disabled";
+					channel@14 {
+						reg = <14>;
+						label = "vrefint";
+					};
+					channel@15 {
+						reg = <15>;
+						label = "vddcore";
+					};
+					channel@17 {
+						reg = <17>;
+						label = "vddcpu";
+					};
+					channel@18 {
+						reg = <18>;
+						label = "vddgpu";
+					};
 				};
 			};
 
@@ -1942,7 +1939,7 @@
 				interrupts = <GIC_SPI 145 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_BUS_HASH>;
 				resets = <&rcc HASH_R>;
-				dmas = <&hpdma 6 0x40 0x3021>;
+				dmas = <&hpdma 6 0x40 0x23021>;
 				dma-names = "in";
 				access-controllers = <&rifsc 95>;
 				power-domains = <&d1_pd>;
@@ -1953,7 +1950,7 @@
 				compatible = "st,stm32mp25-rng";
 				reg = <0x42020000 0x400>;
 				clocks = <&clk_rcbsec>, <&rcc CK_BUS_RNG>;
-				clock-names = "rng_clk", "rng_hclk";
+				clock-names = "core", "bus";
 				resets = <&rcc RNG_R>;
 				access-controllers = <&rifsc 92>;
 				power-domains = <&d1_pd>;
@@ -1988,8 +1985,8 @@
 				interrupts = <GIC_SPI 156 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_SPI8>;
 				resets = <&rcc SPI8_R>;
-				dmas = <&hpdma 171 0x20 0x00003012>,
-				       <&hpdma 172 0x20 0x00003021>;
+				dmas = <&hpdma 171 0x20 0x3012>,
+				       <&hpdma 172 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 29>;
 				power-domains = <&d1_pd>;
@@ -2015,17 +2012,18 @@
 				compatible = "st,stm32mp25-i2c";
 				reg = <0x46040000 0x400>;
 				interrupt-names = "event";
-				interrupts = <GIC_SPI 212 IRQ_TYPE_LEVEL_HIGH>;
+				interrupts-extended = <&exti2 25 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I2C8>;
 				resets = <&rcc I2C8_R>;
 				#address-cells = <1>;
 				#size-cells = <0>;
-				dmas = <&hpdma 168 0x20 0x00003012>,
-				       <&hpdma 169 0x20 0x00003021>;
+				dmas = <&hpdma 168 0x20 0x3012>,
+				       <&hpdma 169 0x20 0x3021>;
 				dma-names = "rx", "tx";
 				access-controllers = <&rifsc 48>;
 				power-domains = <&d1_pd>;
 				i2c-analog-filter;
+				wakeup-source;
 				status = "disabled";
 			};
 
@@ -2137,7 +2135,7 @@
 			i3c4: i3c@46080000 {
 				#address-cells = <3>;
 				#size-cells = <0>;
-				compatible = "st,stm32-i3c";
+				compatible = "st,stm32mp25-i3c";
 				reg = <0x46080000 0x400>;
 				interrupts = <GIC_SPI 213 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&rcc CK_KER_I3C4>;
@@ -2148,20 +2146,18 @@
 			};
 
 			ltdc: display-controller@48010000 {
-				bootph-all;
-				compatible = "st,stm32mp25-ltdc";
+				compatible = "st,stm32mp251-ltdc";
 				reg = <0x48010000 0x400>;
-				st,syscon = <&syscfg>;
 				interrupts = <GIC_SPI 158 IRQ_TYPE_LEVEL_HIGH>,
 					<GIC_SPI 159 IRQ_TYPE_LEVEL_HIGH>;
-				clocks = <&rcc CK_BUS_LTDC>, <&rcc CK_KER_LTDC>;
-				clock-names = "bus", "lcd";
+				clocks = <&rcc CK_KER_LTDC>, <&rcc CK_BUS_LTDC>;
+				clock-names = "lcd", "bus";
 				resets = <&rcc LTDC_R>;
 				power-domains = <&d1_pd>;
 				status = "disabled";
+
 				access-controllers = <&rifsc 80>;
 				access-controller-names = "cmn";
-
 				l1l2 {
 					access-controllers = <&rifsc 119>;
 					access-controller-names = "l1l2";
@@ -2201,15 +2197,35 @@
 				status = "disabled";
 			};
 
+			ucpd: typec@480a0000 {
+				compatible = "st,stm32mp25-ucpd";
+				reg = <0x480a0000 0x400>;
+				interrupts-extended = <&exti1 46 IRQ_TYPE_LEVEL_HIGH>;
+				interrupt-names = "ucpd";
+				clocks = <&rcc CK_BUS_USBTC>, <&rcc CK_KER_USBTC>;
+				clock-names = "apb", "ker";
+				resets = <&rcc USBTC_R>;
+				reset-names = "ucpd";
+				nvmem-cells = <&ucpd_trim_rd_cc1 &ucpd_trim_rd_cc2
+					       &ucpd_trim_3a_cc1 &ucpd_trim_3a_cc2
+					       &ucpd_trim_1a5_cc1 &ucpd_trim_1a5_cc2>;
+				nvmem-cell-names = "trim_rd_cc1", "trim_rd_cc2",
+						   "trim_3a_cc1", "trim_3a_cc2",
+						   "trim_1a5_cc1", "trim_1a5_cc2";
+				ucpd-supply = <&scmi_vdd33ucpd>;
+				access-controllers = <&rifsc 69>;
+				power-domains = <&d1_pd>;
+				status = "disabled";
+			};
+
 			combophy: phy@480c0000 {
 				compatible = "st,stm32mp25-combophy";
 				reg = <0x480c0000 0x1000>;
 				#phy-cells = <1>;
 				clocks = <&rcc CK_BUS_USB3PCIEPHY>, <&rcc CK_KER_USB3PCIEPHY>;
-				clock-names = "apb-clk", "ker-clk";
+				clock-names = "apb", "ker";
 				resets = <&rcc USB3PCIEPHY_R>;
-				reset-names = "phy-rst";
-				st,syscfg = <&syscfg>;
+				reset-names = "phy";
 				access-controllers = <&rifsc 67>;
 				power-domains = <&d1_pd>;
 				wakeup-source;
@@ -2265,8 +2281,8 @@
 				status = "disabled";
 			};
 
-			eth1: eth1@482c0000 {
-				compatible = "st,stm32mp25-dwmac", "snps,dwmac-5.10a";
+			ethernet1: ethernet@482c0000 {
+				compatible = "st,stm32mp25-dwmac", "snps,dwmac-5.20";
 				reg = <0x482c0000 0x4000>;
 				reg-names = "stmmaceth";
 				interrupts-extended = <&intc GIC_SPI 130 IRQ_TYPE_LEVEL_HIGH>,
@@ -2285,25 +2301,19 @@
 					 <&rcc CK_KER_ETH1PTP>,
 					 <&rcc CK_ETH1_STP>,
 					 <&rcc CK_KER_ETH1>;
-				st,syscon = <&syscfg 0x3000 0xffffffff>;
+				snps,axi-config = <&stmmac_axi_config_1>;
 				snps,mixed-burst;
+				snps,mtl-rx-config = <&mtl_rx_setup_1>;
+				snps,mtl-tx-config = <&mtl_tx_setup_1>;
 				snps,pbl = <2>;
 				snps,txqos = <7>;
 				snps,rxqos = <7>;
-				snps,axi-config = <&stmmac_axi_config_1>;
 				snps,tso;
+				st,syscon = <&syscfg 0x3000>;
 				access-controllers = <&rifsc 60>;
 				power-domains = <&d1_pd>;
 				wakeup-source;
 				status = "disabled";
-				snps,mtl-rx-config = <&mtl_rx_setup_1>;
-				snps,mtl-tx-config = <&mtl_tx_setup_1>;
-
-				stmmac_axi_config_1: stmmac-axi-config {
-					snps,wr_osr_lmt = <0x7>;
-					snps,rd_osr_lmt = <0x7>;
-					snps,blen = <0 0 0 0 16 8 4>;
-				};
 
 				mtl_rx_setup_1: rx-queues-config {
 					snps,rx-queues-to-use = <2>;
@@ -2317,6 +2327,12 @@
 					queue1 {};
 					queue2 {};
 					queue3 {};
+				};
+
+				stmmac_axi_config_1: stmmac-axi-config {
+					snps,blen = <0 0 0 0 16 8 4>;
+					snps,rd_osr_lmt = <0x7>;
+					snps,wr_osr_lmt = <0x7>;
 				};
 			};
 
@@ -2336,7 +2352,7 @@
 					compatible = "generic-ohci";
 					reg = <0x482e0000 0x1000>;
 					clocks = <&usb2_phy1 1>, <&rcc CK_BUS_USB2OHCI>;
-					resets = <&rcc USB2_R>;
+					resets = <&rcc USBH_R>;
 					interrupts = <GIC_SPI 140 IRQ_TYPE_LEVEL_HIGH>;
 					phys = <&usb2_phy1>;
 					phy-names = "usb";
@@ -2347,7 +2363,7 @@
 					compatible = "generic-ehci";
 					reg = <0x482f0000 0x1000>;
 					clocks = <&usb2_phy1 0>, <&rcc CK_BUS_USB2EHCI>;
-					resets = <&rcc USB2_R>;
+					resets = <&rcc USBH_R>;
 					interrupts = <GIC_SPI 139 IRQ_TYPE_LEVEL_HIGH>;
 					companion = <&usbh_ohci>;
 					phys = <&usb2_phy1>;
@@ -2358,14 +2374,14 @@
 
 			usb3dr: usb@48300000 {
 				compatible = "st,stm32mp25-dwc3";
-				st,syscfg = <&syscfg 0x4800>;
-				#address-cells = <1>;
-				#size-cells = <1>;
 				ranges = <0x48300000 0x48300000 0x100000>;
 				access-controllers = <&rifsc 66>;
+				interrupts-extended = <&exti1 44 IRQ_TYPE_EDGE_RISING>;
 				power-domains = <&d1_pd>;
 				wakeup-source;
-				interrupts-extended = <&exti1 44 IRQ_TYPE_EDGE_RISING>;
+				#address-cells = <1>;
+				#size-cells = <1>;
+				st,syscfg = <&syscfg 0x4800>;
 				status = "disabled";
 
 				dwc3: usb@48300000 {
@@ -2383,61 +2399,56 @@
 			};
 
 			pcie_ep: pcie-ep@48400000 {
-				compatible = "st,stm32mp25-pcie-ep", "snps,dw-pcie-ep";
-				num-lanes = <1>;
+				compatible = "st,stm32mp25-pcie-ep";
 				reg = <0x48400000 0x100000>,
 				      <0x48500000 0x100000>,
 				      <0x48700000 0x80000>,
 				      <0x10000000 0x10000000>;
 				reg-names = "dbi", "dbi2", "atu", "addr_space";
-				st,syscfg = <&syscfg>;
 				clocks = <&scmi_clk CK_SCMI_ICN_PCIE>;
-				clock-names = "core";
 				resets = <&rcc PCIE_R>;
-				reset-names = "pcie";
-				phys = <&combophy PHY_TYPE_PCIE>;
-				phy-names = "pcie-phy";
 				msi-map = <0x0 &v2m0 0x0 0x1>;
+				phys = <&combophy PHY_TYPE_PCIE>;
 				access-controllers = <&rifsc 68>;
 				power-domains = <&d1_pd>;
 				status = "disabled";
 			};
 
 			pcie_rc: pcie@48400000 {
-				compatible = "st,stm32mp25-pcie-rc", "snps,dw-pcie";
+				compatible = "st,stm32mp25-pcie-rc";
 				device_type = "pci";
-				num-lanes = <1>;
 				reg = <0x48400000 0x400000>,
 				      <0x10000000 0x10000>;
 				reg-names = "dbi", "config";
-				st,syscfg = <&syscfg>;
 				#interrupt-cells = <1>;
 				interrupt-map-mask = <0 0 0 7>;
 				interrupt-map = <0 0 0 1 &intc 0 0 GIC_SPI 264 IRQ_TYPE_LEVEL_HIGH>,
 						<0 0 0 2 &intc 0 0 GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>,
 						<0 0 0 3 &intc 0 0 GIC_SPI 266 IRQ_TYPE_LEVEL_HIGH>,
 						<0 0 0 4 &intc 0 0 GIC_SPI 267 IRQ_TYPE_LEVEL_HIGH>;
+				msi-map = <0x0 &v2m0 0x0 0x10000>;
 				interrupts = <GIC_SPI 232 IRQ_TYPE_LEVEL_HIGH>,
 					     <GIC_SPI 238 IRQ_TYPE_LEVEL_HIGH>;
-				interrupt-names = "aer_msi", "pme_msi";
+				interrupt-names = "aer", "pme";
 				#address-cells = <3>;
 				#size-cells = <2>;
-				ranges = <0x01000000 0 0x10010000 0x10010000 0 0x10000>,
-					 <0x02000000 0 0x10020000 0x10020000 0 0x7fe0000>,
-					 <0x42000000 0 0x18000000 0x18000000 0 0x8000000>;
+				ranges = <0x02000000 0x0 0x10010000 0x10010000 0x0 0x7ff0000>,
+					 <0x42000000 0x0 0x18000000 0x18000000 0x0 0x8000000>;
 				dma-ranges = <0x42000000 0x0 0x80000000 0x80000000 0x0 0x80000000>;
-				bus-range = <0x00 0xff>;
 				clocks = <&scmi_clk CK_SCMI_ICN_PCIE>;
-				clock-names = "core";
 				resets = <&rcc PCIE_R>;
-				reset-names = "pcie";
-				phys = <&combophy PHY_TYPE_PCIE>;
-				phy-names = "pcie-phy";
-
-				msi-parent = <&v2m0>;
 				access-controllers = <&rifsc 68>;
 				power-domains = <&d1_pd>;
 				status = "disabled";
+
+				pcie@0,0 {
+					device_type = "pci";
+					reg = <0x0 0x0 0x0 0x0 0x0>;
+					phys = <&combophy PHY_TYPE_PCIE>;
+					#address-cells = <3>;
+					#size-cells = <2>;
+					ranges;
+				};
 			};
 		};
 
@@ -2499,13 +2510,12 @@
 		};
 
 		bsec: efuse@44000000 {
-			bootph-all;
 			compatible = "st,stm32mp25-bsec";
 			reg = <0x44000000 0x1000>;
 			#address-cells = <1>;
 			#size-cells = <1>;
 
-			part_number_otp@24 {
+			part-number-otp@24 {
 				reg = <0x24 0x4>;
 			};
 
@@ -2513,9 +2523,39 @@
 				reg = <0x1b8 0x2>;
 			};
 
-			package_otp@1e8 {
+			ucpd_trim_3a_cc1: trim-3a-cc1@1bd,1 {
+				reg = <0x1bd 0x1>;
+				bits = <1 4>;
+			};
+
+			ucpd_trim_3a_cc2: trim-3a-cc2@1bf,1 {
+				reg = <0x1bf 0x1>;
+				bits = <1 4>;
+			};
+
+			package-otp@1e8 {
 				reg = <0x1e8 0x1>;
 				bits = <0 3>;
+			};
+
+			ucpd_trim_rd_cc1: trim-rd-cc1@1e8,4 {
+				reg = <0x1e8 0x1>;
+				bits = <4 4>;
+			};
+
+			ucpd_trim_1a5_cc1: trim-1a5-cc1@1e9,0 {
+				reg = <0x1e9 0x1>;
+				bits = <0 4>;
+			};
+
+			ucpd_trim_rd_cc2: trim-rd-cc2@1e9,4 {
+				reg = <0x1e9 0x1>;
+				bits = <4 4>;
+			};
+
+			ucpd_trim_1a5_cc2: trim-1a5-cc2@1ea,0 {
+				reg = <0x1ea 0x1>;
+				bits = <0 4>;
 			};
 		};
 
@@ -2532,7 +2572,7 @@
 		};
 
 		hdp: pinctrl@44090000 {
-			compatible = "st,stm32mp-hdp";
+			compatible = "st,stm32mp251-hdp";
 			reg = <0x44090000 0x400>;
 			clocks = <&rcc CK_BUS_HDP>;
 			access-controllers = <&dbg_bus 1>, <&rifsc 57>;
@@ -2540,14 +2580,11 @@
 		};
 
 		rcc: clock-controller@44200000 {
-			bootph-all;
 			compatible = "st,stm32mp25-rcc";
 			reg = <0x44200000 0x10000>;
 			#clock-cells = <1>;
 			#reset-cells = <1>;
-			#access-controller-cells = <1>;
-			clocks =
-				<&scmi_clk CK_SCMI_HSE>,
+			clocks = <&scmi_clk CK_SCMI_HSE>,
 				<&scmi_clk CK_SCMI_HSI>,
 				<&scmi_clk CK_SCMI_MSI>,
 				<&scmi_clk CK_SCMI_LSE>,
@@ -2733,19 +2770,16 @@
 		};
 
 		syscfg: syscon@44230000 {
-			bootph-all;
 			compatible = "st,stm32mp25-syscfg", "syscon";
 			reg = <0x44230000 0x10000>;
-			#clock-cells = <1>;
+			#clock-cells = <0>;
 		};
 
 		pinctrl: pinctrl@44240000 {
-			bootph-all;
 			#address-cells = <1>;
 			#size-cells = <1>;
 			compatible = "st,stm32mp257-pinctrl";
 			ranges = <0 0x44240000 0xa0400>;
-			interrupt-parent = <&exti1>;
 			interrupts-extended =
 				<&exti1  0 0>, <&exti1  1 0>, <&exti1  2 0>, <&exti1  3 0>,
 				<&exti1  4 0>, <&exti1  5 0>, <&exti1  6 0>, <&exti1  7 0>,
@@ -2757,7 +2791,6 @@
 				<&exti2 12 0>, <&exti2 13 0>, <&exti2 14 0>, <&exti2 15 0>;
 
 			gpioa: gpio@44240000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2769,7 +2802,6 @@
 			};
 
 			gpiob: gpio@44250000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2781,7 +2813,6 @@
 			};
 
 			gpioc: gpio@44260000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2793,7 +2824,6 @@
 			};
 
 			gpiod: gpio@44270000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2805,7 +2835,6 @@
 			};
 
 			gpioe: gpio@44280000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2817,7 +2846,6 @@
 			};
 
 			gpiof: gpio@44290000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2829,7 +2857,6 @@
 			};
 
 			gpiog: gpio@442a0000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2841,7 +2868,6 @@
 			};
 
 			gpioh: gpio@442b0000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2853,7 +2879,6 @@
 			};
 
 			gpioi: gpio@442c0000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2865,7 +2890,6 @@
 			};
 
 			gpioj: gpio@442d0000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2877,7 +2901,6 @@
 			};
 
 			gpiok: gpio@442e0000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -2900,7 +2923,7 @@
 		};
 
 		tamp: tamp@46010000 {
-			compatible = "st,stm32mp25-tamp", "syscon", "simple-mfd";
+			compatible = "st,stm32-tamp", "syscon", "simple-mfd";
 			#address-cells = <1>;
 			#size-cells = <1>;
 			reg = <0x46010000 0x400>;
@@ -2913,12 +2936,15 @@
 					compatible = "fixed-layout";
 					#address-cells = <1>;
 					#size-cells = <1>;
+
 					boot_mode: tamp-bkp@180 {
 						reg = <0x180 0x4>;
 					};
+
 					rsc_tbl_addr: tamp-bkp@184 {
 						reg = <0x184 0x4>;
 					};
+
 					rsc_tbl_size: tamp-bkp@188 {
 						reg = <0x188 0x4>;
 					};
@@ -2941,12 +2967,10 @@
 		};
 
 		pinctrl_z: pinctrl@46200000 {
-			bootph-all;
 			#address-cells = <1>;
 			#size-cells = <1>;
 			compatible = "st,stm32mp257-z-pinctrl";
 			ranges = <0 0x46200000 0x400>;
-			interrupt-parent = <&exti1>;
 			interrupts-extended =
 				<&exti1  0 0>, <&exti1  1 0>, <&exti1  2 0>, <&exti1  3 0>,
 				<&exti1  4 0>, <&exti1  5 0>, <&exti1  6 0>, <&exti1  7 0>,
@@ -2958,7 +2982,6 @@
 				<&exti2 12 0>, <&exti2 13 0>, <&exti2 14 0>, <&exti2 15 0>;
 
 			gpioz: gpio@46200000 {
-				bootph-all;
 				gpio-controller;
 				#gpio-cells = <2>;
 				interrupt-controller;
@@ -3064,9 +3087,9 @@
 		};
 
 		ddrperfm: perf@48041000 {
-			compatible = "st,stm32mp25-ddr-pmu";
+			compatible = "st,stm32mp251-ddr-pmu";
 			reg = <0x48041000 0x400>;
-			access-controllers = <&rcc 104>;
+			access-controllers = <&dbg_bus 2>;
 			status = "disabled";
 		};
 
@@ -3104,7 +3127,7 @@
 				interrupts = <GIC_SPI 122 IRQ_TYPE_LEVEL_HIGH>;
 				dmas = <&hpdma 0 0x62 0x00003101>,
 				       <&hpdma 0 0x62 0x00003110>,
-				       <&hpdma 1 0x22 0x00003113>;
+				       <&hpdma 1 0x22 0x00023113>;
 				dma-names = "tx", "rx", "ecc";
 				status = "disabled";
 			};
@@ -3118,12 +3141,11 @@
 
 		dbg_bus: bus@4a000000 {
 			compatible = "st,stm32mp251-dbg-bus";
-			reg = <0x4a000000 0x800000>;
 			#address-cells = <1>;
 			#size-cells = <1>;
-			clocks = <&scmi_clk CK_SCMI_SYSATB>;
-			ranges;
 			#access-controller-cells = <1>;
+			ranges = <0x4a000000 0x4a000000 0xc00000>;
+			clocks = <&scmi_clk CK_SCMI_SYSATB>;
 			status = "disabled";
 
 			cs_funnel: funnel@4a020000 {
@@ -3361,6 +3383,7 @@
 				clocks = <&scmi_clk CK_SCMI_SYSDBG>;
 				clock-names = "apb_pclk";
 				access-controllers = <&dbg_bus 0>;
+				cpu = <&cpu0>;
 				status = "disabled";
 			};
 
@@ -3416,7 +3439,7 @@
 			nvmem-cell-names = "rsc-tbl-addr", "rsc-tbl-size";
 			power-domains = <&cluster_pd>, <&ret_pd>;
 			power-domain-names = "default", "sleep";
-
+			post-init-providers = <&cluster_pd>, <&ret_pd>;
 			status = "disabled";
 		};
 	};
@@ -3434,13 +3457,12 @@
 			mboxes = <&ipcc2 2>;
 			mbox-names = "shutdown";
 			clocks = <&rcc CK_CPU3>;
+			clock-names = "c3_clk";
 			resets = <&rcc C3_R>;
 			reset-names = "mcu_rst";
 			interrupt-parent = <&intc>;
 			interrupts = <GIC_SPI 7 IRQ_TYPE_LEVEL_HIGH>;
-
 			status = "disabled";
 		};
 	};
-
 };
